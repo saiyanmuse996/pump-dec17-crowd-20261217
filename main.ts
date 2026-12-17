@@ -9,19 +9,21 @@
 // must be present but absorbed: sold flow between 10% and 45% of
 // bought flow. Real reserve must sit in the 12..33.5 SOL band where
 // the per-order cap still allows meaningful size, and coin age must
-// be 15..600 slots. Up to three attempts per coin, no cooldown.
+// be 15..600 slots. Up to three attempts per coin, with a short
+// 100-slot cooldown after an exit before re-entering the same coin.
 //
 // Sizing: target stake is 56% of equity, floored at 1 SOL, capped by
 // a ceiling that starts at 6 SOL and ramps up as equity grows past
 // 12 SOL (hard cap 12). A position opens with a fifth of target and
-// ladders up in later batches while window flow is not collapsing,
-// reserve has not run away, and the holding is not underwater.
+// ladders up in later batches while window flow is not collapsing
+// (net flow above -2 SOL), reserve has not run away, and the holding
+// is not underwater.
 //
 // Exits, checked before any new risk: bank a quarter of the holding
 // at each of +30%, +60%, +100% and +180% of cost, then half of what
 // remains at +300%; trail 50% below the best liquidation value once
 // up 10%; leave near breakeven after a +30% peak fades; hard stop at
-// -27% of cost; aged out after 1000 slots unless up 50%. A full exit
+// -27% of cost; aged out after 975 slots unless up 50%. A full exit
 // caps sell slippage at 500 bps so a thin book cannot fill far below
 // the quoted liquidation value; partial banks keep the wide cap.
 // A drawdown brake blocks entries past 40% and flattens past 45%.
@@ -50,8 +52,8 @@ const P = {
   stopLoss: 0.27,
   trailGiveback: 0.50,
   trailArm: 0.1,
-  maxHold: 1000,
-  cooldown: 0,
+  maxHold: 975,
+  cooldown: 100,
   maxAttempts: 3,
   grossMultiple: 1.2,
   minBuy: 0.02,
@@ -362,7 +364,7 @@ await runBot({
         if (holding.isProbe || holding.spent >= stake - P.minBuy) continue;
         if (reserveSol > P.reserveMax * 1.5) continue;
         const flow = recentNetFlow(tape, slotNow);
-        if (flow < -1) continue;
+        if (flow < -2) continue;
         const held = state.positions.get(mint);
         if (held === undefined) continue;
         const cost = toSol(held.cost_lamports);
