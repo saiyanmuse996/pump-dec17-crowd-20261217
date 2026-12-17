@@ -17,10 +17,13 @@
 // ladders up in later batches while window flow is not collapsing,
 // reserve has not run away, and the holding is not underwater.
 //
-// Exits, checked before any new risk: bank half at +80% and half of
-// the rest at +200% of cost; trail 45% below the best liquidation
-// value once up 10%; leave near breakeven after a +30% peak fades;
-// hard stop at -27% of cost; aged out after 800 slots unless up 50%.
+// Exits, checked before any new risk: bank a quarter of the holding
+// at each of +30%, +60%, +100% and +180% of cost, then half of what
+// remains at +300%; trail 50% below the best liquidation value once
+// up 10%; leave near breakeven after a +30% peak fades; hard stop at
+// -27% of cost; aged out after 1000 slots unless up 50%. A full exit
+// caps sell slippage at 500 bps so a thin book cannot fill far below
+// the quoted liquidation value; partial banks keep the wide cap.
 // A drawdown brake blocks entries past 40% and flattens past 45%.
 // Tiny probe round trips on liquid coins keep the distinct-coin
 // guardrail satisfied in a quiet window.
@@ -47,7 +50,7 @@ const P = {
   stopLoss: 0.27,
   trailGiveback: 0.50,
   trailArm: 0.1,
-  maxHold: 1100,
+  maxHold: 1000,
   cooldown: 0,
   maxAttempts: 3,
   grossMultiple: 1.2,
@@ -71,8 +74,11 @@ const P = {
 } as const;
 
 const BANKS: ReadonlyArray<{ atGain: number; sellShare: number }> = [
-  { atGain: 0.8, sellShare: 0.5 },
-  { atGain: 2.0, sellShare: 0.5 },
+  { atGain: 0.3, sellShare: 0.25 },
+  { atGain: 0.6, sellShare: 0.25 },
+  { atGain: 1.0, sellShare: 0.25 },
+  { atGain: 1.8, sellShare: 0.25 },
+  { atGain: 3.0, sellShare: 0.5 },
 ];
 
 interface Print {
@@ -301,7 +307,7 @@ await runBot({
           side: 'sell',
           mint,
           token_amount: held.token_amount,
-          max_slippage_bps: 10_000,
+          max_slippage_bps: 500,
         });
         pendingMints.add(mint);
         continue;
